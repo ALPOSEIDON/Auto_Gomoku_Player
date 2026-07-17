@@ -15,9 +15,11 @@ import threading
 
 class SmartphoneOperate:
     def __init__(self, adb_path, cwd_path = os.getcwd()) -> None:
+        self.adb_path = adb_path
+        self.cwd_path = cwd_path
         cmd_list = [
             os.path.join(adb_path, "adb.exe"),
-            "shell", "-tt"
+            "shell"
         ]
         self.proc = subprocess.Popen(
             cmd_list,
@@ -34,65 +36,33 @@ class SmartphoneOperate:
         self._queue = Queue()
         self._readthread = threading.Thread(target=self._read_thread, daemon=True)
         self._readthread.start()
-
-    def read_line_with_timeout(self, timeout=0.02, debug_output:bool = True) -> str | None:
-        # 将 readline 任务提交给线程池
-        if self.stdout != None:
-            async_result = self.pool.apply_async(self.stdout.readline)
-            try:
-                # 尝试在指定时间内获取结果
-                line = async_result.get(timeout=timeout)
-                return line
-            except Exception: # 2026年 Python 3.11+ 标准，会抛出 TimeoutError
-                if debug_output:
-                    print(f"经过 {timeout}s 后没有读取到，超时")
-                return None
-        else:
-            raise RuntimeError("stdout is closed unexpectedly, please check reason.")
         
-    def read_lines_with_timeout(self, timeout=0.02, debug_output:bool = True) -> str | None:
-        # 将 readline 任务提交给线程池
-        if self.stdout != None:
-            lines:list[str] = []
-            while True:
-                try:
-                    async_result = self.pool.apply_async(self.stdout.readline)
-                    # 尝试在指定时间内获取结果
-                    line:str = async_result.get(timeout=timeout)
-                    lines.append(line)
-                except Exception: # 2026年 Python 3.11+ 标准，会抛出 TimeoutError
-                    if lines:       # lines 非空，读取到数据
-                        print(lines)
-                    elif debug_output:
-                        print(f"经过 {timeout}s 后没有读取到，超时")
-                    return None
-        else:
-            raise RuntimeError("stdout is closed unexpectedly, please check reason.")
-        
-    def read_lines(self, timeout=0.02, debug_output:bool = True) -> str | None:
+    def read_lines(self, timeout=0.02):
         lines:list[str] = []
         while True:
             try:
-                # 尝试在指定时间内获取结果
-                line:str = self._queue.get(timeout=timeout)
-                lines.append(line)
-            except queue.Empty: # 2026年 Python 3.11+ 标准，会抛出 TimeoutError
-                if lines:       # lines 非空，读取到数据
-                    print(lines)
-                elif debug_output:
-                    print(f"经过 {timeout}s 后没有读取到，超时")
-                return None
+                line:str = self._queue.get()
+                if "__CMD_END__" in line:
+                    # lines.append(line)
+                    return lines
+                else:
+                    lines.append(line)
+            except Exception as e:
+                print(f"遇到错误 {e}")
 
     def send_shell(self,  cmd:str, have_return:bool = False, 
                    timeout:float=0.01, debug_output:bool = True):
         if self.stdin != None:
             self.stdin.write(cmd + "\n")
+            self.stdin.write("echo __CMD_END__\n")
             self.stdin.flush()
         else:
             raise RuntimeError("stdin is closed unexpectedly, please check reason.")
         
         if have_return:
-            self.read_lines(timeout=timeout, debug_output=debug_output)
+            print(self.read_lines(timeout=timeout))
+        else:
+            self.read_lines(timeout=timeout)
 
     def adb_tap(self, x:float, y:float) -> None:
         self.send_shell("input tap " + str(x) + ' ' + str(y), have_return=False)
@@ -121,20 +91,61 @@ class SmartphoneOperate:
         while True:
             if self.stdout != None:
                 line = self.stdout.readline()
-                print(line)
                 if line:
                     self._queue.put(line)
-            
             else:
                 raise RuntimeError("stdout is closed unexpectedly, please check reason.")
+            
+    def adb_pull(self, src_dir:str, src_name:str, dst_dir:str, 
+                 timeout:float=2.0, debug_output:bool=True):
+        cmd_list = [
+            os.path.join(self.adb_path, "adb.exe"),
+            "pull",
+            os.path.join(src_dir, src_name).replace("\\", "/"), 
+            dst_dir
+        ]
+        self.adb_run_once(cmd_list, timeout=timeout, debug_output=debug_output)
+        
+
+    def adb_run_once(self, cmd_list:str|list, cwd:str|None = None, 
+                     timeout:float=1.0, debug_output:bool=True) -> str | None:
+        try:
+            # subprocess.run 是同步阻塞的，它会乖乖等待手机执行完毕
+            result = subprocess.run(
+                cmd_list,
+                cwd=cwd if cwd != None else self.cwd_path,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,  # 捕获错误，方便调试
+                text=True,
+                encoding='utf-8',
+                errors='ignore',         # 忽略可能存在的诡异控制字符乱码
+                timeout=timeout          # 防止手机突然拔掉导致代码无限等
+            )
+            # 如果执行有报错，打印 stderr，但依然可以返回内容
+            if result.returncode != 0 and result.stderr:
+                print(f"手机端执行出错 (Code {result.returncode}): {result.stderr.strip()}")
+                return result.stderr.strip()
+            if debug_output:
+                if result.stderr.strip():
+                    print(result.stderr.strip())
+                if result.stdout.strip():
+                    print(result.stdout.strip())
+            return result.stdout.strip()
+        except subprocess.TimeoutExpired:
+            print(f"执行命令 '{cmd_list}' 超过了 {timeout}s，已强制终止！")
+            return None
+        except Exception as e:
+            print(f"发生异常: {e}")
+            return None
 
 
 if __name__ == "__main__":
     phone = SmartphoneOperate(r"C:\tools\scrcpy-win64-v4.1")
-    phone.read_lines()
     phone.adb_text("Hello, World!")
     phone.adb_tap(544, 1839)
     phone.adb_swipe(45, 500, 45, 400, 20)
     phone.adb_screencap("/storage/emulated/0/Progamme", "screenshot1.png")
+    phone.send_shell("echo World!", have_return=True)
+    phone.adb_pull("/storage/emulated/0/Programme", "screenshot.png" , "C:/tools")
     # phone.send_shell("logcat", have_return=True)
     # print(phone.stdout)
