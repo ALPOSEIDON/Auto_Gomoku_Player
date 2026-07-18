@@ -118,10 +118,10 @@ class ChessRecognize:
     # 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
     _grid_board_size  = _grid_board_size    # 棋盘的网格
     _whole_board_size = _whole_board_size   # 棋盘的外圈
-    def __init__(self, board_size:int = 15) -> None:
+    def __init__(self, board_size:int = 15, mycolor:color = color.black) -> None:
         self.board_size = board_size
         # TODO
-        self.mycolor:color = color.black    # 我对应的颜色
+        self.mycolor:color = mycolor    # 我对应的颜色
         self.monitor = ChessBoardRefresh(mycolor=self.mycolor)
 
     def chess_from_img(self, img:cv2.typing.MatLike) \
@@ -136,13 +136,13 @@ class ChessRecognize:
             whitetangles = img2board(self.board_size).picture_to_coordinates(whitetangles)
             blacktangles = img2board(self.board_size).picture_to_coordinates(blacktangles)
             whitenew, blacknew = self.monitor.check_refresh(whitetangles, blacktangles)
+            cv2.imshow("img competition",blackCountor)
             if len(whitenew) + len(blacknew) != 0:
                 # need refresh
                 print("current board: white=", whitetangles, " black=", blacktangles)
                 print("added chess: white=", whitenew, " black=", blacknew)
 
                 # cv2.imshow("imgWhite Image",whiteCountor)
-                cv2.imshow("imgBlack Image",blackCountor)
                 cv2.waitKey(self._waitTime)     # 等待20ms
                 return whitenew, blacknew
             else:

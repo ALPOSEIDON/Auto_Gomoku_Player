@@ -3,7 +3,7 @@ from .smartphoneOperate import SmartphoneOperate
 from .imgLoader import imgLoader, imgSaver
 from .chessRecognize import ChessRecognize, img2board
 import os, cv2, time
-import random, sys
+import random, sys, threading
 
 _default_dir = r"doc/img"
 _dafault_format = "png"
@@ -13,32 +13,57 @@ _double_click_distance = 71.7
 _random_distance = 18
 class ChessPlayer:
     def __init__(self, start_cmd: str | list, adb_path:str, engine_dir: str | None = None, 
-                 img_dir:str = _default_dir, board_size:int = 15, cwd_path = os.getcwd()) -> None:
+                 img_dir:str = _default_dir, board_size:int = 15, cwd_path = os.getcwd(),
+                 mycolor:color = color.black) -> None:
         self._board = GTPBoard(start_cmd, engine_dir, board_size)
         self._phone = SmartphoneOperate(adb_path=adb_path, cwd_path=cwd_path)
         self._saver = imgSaver(img_dir)
         self._loader= imgLoader(img_dir)
-        self._img2chess = ChessRecognize()
+        self._img2chess = ChessRecognize(mycolor=mycolor, board_size=board_size)
         self._chess_img = img2board(ngrid=board_size)
         self._img_dir = img_dir
+        self._wait = threading.Event()
+        self._stop = threading.Event()
         # 处理当前已经在场的棋子
         whitenew, blacknew = self._refresh_screen()
         if whitenew is not None and blacknew is not None:
-            self._start_without_zero(whitenew, blacknew)
-
+            thread = threading.Thread(target=self._start_without_zero, 
+                                      args=(whitenew, blacknew), daemon=True)
+            thread.start()
+        else:
+            self._wait.set()
+        while not self._wait.is_set():
+            cv2.waitKey(20)
+        self._wait.clear()
         while True:
             self._refresh()
 
-    def _refresh(self, waitTime:float = 1000):
+    def _refresh(self):
         """
         "param (float) waitTime" 刷新之后等待的时间，单位ms
         """
         whitenew, blacknew = self._refresh_screen()
+        print(whitenew, blacknew)
         if self._img2chess.mycolor == color.black and whitenew is not None:
-            self._board.play_move(whitenew[0][0], whitenew[0][1], color=color.white)
+            if len(whitenew) > 0:
+                self._board.play_move(whitenew[0][0], whitenew[0][1], color=color.white)
         if self._img2chess.mycolor == color.white and blacknew is not None:
-            self._board.play_move(blacknew[0][0], blacknew[0][1], color=color.black)
+            if len(blacknew) > 0:
+                self._board.play_move(blacknew[0][0], blacknew[0][1], color=color.black)
 
+        thread = threading.Thread(target=self._gen_move, daemon=True)
+        thread.start()
+
+        while not self._wait.is_set():
+            cv2.waitKey(20)
+        self._wait.clear()
+
+        if self._stop.is_set():
+            self._stop_composition()
+            self._stop.clear()
+
+
+    def _gen_move(self):
         if self._board.board.current_player == "black" and self._img2chess.mycolor == color.black \
             or self._board.board.current_player == "white" and self._img2chess.mycolor == color.white:
 
@@ -46,10 +71,11 @@ class ChessPlayer:
             # TODO
             self._double_tap_with_random(x, y)
             if status == False:
-                self._stop_composition()
+                self._stop.set()
+                self._wait.set()
+                return
+        self._wait.set()
 
-        for _ in range(int(waitTime/_waitTime)):
-            cv2.waitKey(_waitTime)
         
     def _refresh_screen(self):
         self._phone.adb_screencap(_phone_dir, f"{self._saver.file_counter}."+_dafault_format)
@@ -76,6 +102,7 @@ class ChessPlayer:
                 self._board.play_move(whitenew[0][0], whitenew[0][1], color=color.white)
                 whitenew.remove(whitenew[0])
                 self._start_without_zero(whitenew, blacknew)
+        self._wait.set()
 
     def _double_tap_with_random(self, x:int, y:int):
         x_pos, y_pos = self._chess_img.coordinate_to_picture(x, y)
