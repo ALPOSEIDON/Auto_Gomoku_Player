@@ -53,6 +53,7 @@ class GTPOperate:
         text=True
         )
         self._check_process()
+        print("engine start...")
         self.stdin = self.proc.stdin
         self.stdout = self.proc.stdout
 
@@ -116,13 +117,13 @@ class GTPBoard(GTPOperate):
 
     def play_move(self, x:int, y:int, color:color) -> bool:
         """
-        棋盘索引从1开始
+        棋盘索引从 1 开始，输入的棋盘数据要从 一 开始计数
         """
         current:str = self.board.current_player
         x_str, y_str = coordinate_to_strxy(x, y)
 
         if color == color.black and current == "black":
-            status, reason = self.board.play_move(x-1, y-1)  # 由于它的索引从0开始，做一下转化
+            status, reason = self.board.play_move(x-1, y-1)  # 由于renju的索引从0开始，做一下转化
             self.send("play black " + x_str + y_str)
         elif color == color.white and current == "white":
             status, reason = self.board.play_move(x-1, y-1)
@@ -136,7 +137,7 @@ class GTPBoard(GTPOperate):
             return False
         return True
 
-    def get_move(self) -> bool:
+    def get_move(self) ->Tuple[int, int, bool]:
         """
         棋盘索引从1开始
         """
@@ -150,8 +151,8 @@ class GTPBoard(GTPOperate):
         print(self.board)
         if status != renju.BoardStatus.ONGOING:
             print("game  over.")
-            return False
-        return True
+            return x, y, False
+        return x, y, True
 
 
 if __name__ == "__main__":
@@ -193,10 +194,10 @@ if __name__ == "__main__":
     print("正在后台拉起 KataGomo TensorRT 引擎...请耐心等待。")
     board = GTPBoard(katagomo_cmd, engine_dir)
     while True:
-        status:bool = board.get_move()
+        x, y , status= board.get_move()
         if status == False:
             break
-    
+        pass
 
 
 

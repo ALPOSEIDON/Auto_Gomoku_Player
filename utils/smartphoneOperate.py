@@ -1,7 +1,6 @@
 import subprocess
 import os
 from multiprocessing.pool import ThreadPool
-import time, queue
 from queue import Queue
 import threading
 
@@ -14,7 +13,7 @@ import threading
 # /storage/emulated/0/Programme/screenshot.png: 1 file pulled, 0 skipped. 23.2 MB/s (200996 bytes in 0.008s)
 
 class SmartphoneOperate:
-    def __init__(self, adb_path, cwd_path = os.getcwd()) -> None:
+    def __init__(self, adb_path:str, cwd_path = os.getcwd()) -> None:
         self.adb_path = adb_path
         self.cwd_path = cwd_path
         cmd_list = [
@@ -60,7 +59,11 @@ class SmartphoneOperate:
             raise RuntimeError("stdin is closed unexpectedly, please check reason.")
         
         if have_return:
-            print(self.read_lines(timeout=timeout))
+            lines = self.read_lines(timeout=timeout)
+            if lines:
+                print(lines)
+            else:
+                print("Process runs successfully, no debug output.")
         else:
             self.read_lines(timeout=timeout)
 

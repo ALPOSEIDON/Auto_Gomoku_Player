@@ -31,12 +31,12 @@ def getContours(imgOrigin:cv2.typing.MatLike, img:cv2.typing.MatLike,
                 if color == color.black:
                     cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(0,255,0),2)
                     cv2.putText(imgOrigin,"black",
-                                (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.7,
+                                (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.39,
                                 (0,0,0),1)
                 else:
                     cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(0,255,0),2)
                     cv2.putText(imgOrigin,"white",
-                                (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.7,
+                                (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.39,
                                 (255,255,255),1)
     return imgOrigin, tangles
 
@@ -45,22 +45,27 @@ def getContours(imgOrigin:cv2.typing.MatLike, img:cv2.typing.MatLike,
 # 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
 _grid_board_size  = [[225,12], [225, 347], [560,12], [560,347]]    # 棋盘的网格
 _whole_board_size = [[205, 3], [205, 357], [583, 3], [583,357]]
+_origin_grid_size=  [[676,37], [676,1048], [1680,37],[1680,1048]]
 
 class img2board:
     """
-    所有坐标计数均从0开始
+    所有坐标计数均从 1 开始
     """
     # 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
     _grid_board_size  = _grid_board_size    # 棋盘的网格
     _whole_board_size = _whole_board_size   # 棋盘的外圈
+    _origin_grid_size=_origin_grid_size
     def __init__(self, ngrid:int = 15) -> None:
         self.ngrid = ngrid
         self.grid_size = (self._grid_board_size[2][0] - self._grid_board_size[0][0])/(self.ngrid-1)
         self.x_base = self._grid_board_size[0][1]
         self.y_base = self._grid_board_size[0][0]
+        self.grid_size_origin = (self._origin_grid_size[2][0] - self._origin_grid_size[0][0])/(self.ngrid-1)
+        self.x_origin_base = self._origin_grid_size[0][1]
+        self.y_origin_base = self._origin_grid_size[0][0]
 
-    def picture_to_coordinates(self, cod:RecTangles) -> list[tuple[int]]:
-        allpos:list = []
+    def picture_to_coordinates(self, cod:RecTangles) -> list[tuple[int,int]]:
+        allpos:list[tuple[int,int]] = []
         for pos in cod:
             x,y,w,h = pos
             x = x+w/2
@@ -69,12 +74,12 @@ class img2board:
             x_pos:int = round((x-self.x_base) / self.grid_size)
             y_pos:int = round((y-self.y_base) / self.grid_size)
             # print(x_pos, y_pos)
-            allpos.append((x_pos, y_pos))
+            allpos.append((x_pos+1, y_pos+1))
         return allpos
     
     def coordinate_to_picture(self, x:int, y:int) -> tuple[float, float]:
-        x_pos:float = x * self.grid_size + self.x_base
-        y_pos:float = y * self.grid_size + self.y_base
+        x_pos:float = (x-1) * self.grid_size_origin + self.x_origin_base
+        y_pos:float = (y-1) * self.grid_size_origin + self.y_origin_base
         return x_pos, y_pos
 
 
@@ -86,13 +91,13 @@ class ChessBoardRefresh:
     def __init__(self, mycolor:color) -> None:
         self._mycolor = mycolor
         # 使用列表维护已有的数据点
-        self._white:list[tuple[int]] = []
-        self._black:list[tuple[int]] = []
+        self._white:list[tuple[int,int]] = []
+        self._black:list[tuple[int,int]] = []
 
-    def check_refresh(self, whitenew:list[tuple[int]], 
-                      blacknew:list[tuple[int]]) -> tuple[list[tuple[int]], list[tuple[int]]]:
-        whiterefreshed:list[tuple[int]] = []  # 保存需要刷新的白色数据点
-        blackrefreshed:list[tuple[int]] = []  # 保存需要刷新的黑色数据点
+    def check_refresh(self, whitenew:list[tuple[int,int]], 
+                      blacknew:list[tuple[int,int]]) -> tuple[list[tuple[int,int]], list[tuple[int,int]]]:
+        whiterefreshed:list[tuple[int,int]] = []  # 保存需要刷新的白色数据点
+        blackrefreshed:list[tuple[int,int]] = []  # 保存需要刷新的黑色数据点
         for new in whitenew:
             if new not in self._white:
                 whiterefreshed.append(new)
@@ -113,15 +118,14 @@ class ChessRecognize:
     # 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
     _grid_board_size  = _grid_board_size    # 棋盘的网格
     _whole_board_size = _whole_board_size   # 棋盘的外圈
-    def __init__(self, img_cwd:str, board_size:int = 15) -> None:
-        self.img_dir = img_cwd
+    def __init__(self, board_size:int = 15) -> None:
         self.board_size = board_size
         # TODO
         self.mycolor:color = color.black    # 我对应的颜色
         self.monitor = ChessBoardRefresh(mycolor=self.mycolor)
 
-    def chess_from_img(self, img_name:str):
-        img = cv2.imread(os.path.join(self.img_dir, img_name))
+    def chess_from_img(self, img:cv2.typing.MatLike) \
+        -> tuple[list[tuple[int,int]], list[tuple[int,int]]] | tuple[None, None]:
         if img is not None:
             img = cv2.resize(img, (img.shape[1]//3, img.shape[0]//3))
             # cv2.imwrite(r"D:\Programme\python\ScreenPlayers\backgammon\mygobang\doc\img\resize.png",img)
@@ -134,14 +138,16 @@ class ChessRecognize:
             whitenew, blacknew = self.monitor.check_refresh(whitetangles, blacktangles)
             if len(whitenew) + len(blacknew) != 0:
                 # need refresh
-                print("current board:", whitetangles, blacktangles)
-                print("added chess:", whitenew, blacknew)
+                print("current board: white=", whitetangles, " black=", blacktangles)
+                print("added chess: white=", whitenew, " black=", blacknew)
 
                 # cv2.imshow("imgWhite Image",whiteCountor)
                 cv2.imshow("imgBlack Image",blackCountor)
                 cv2.waitKey(self._waitTime)     # 等待20ms
+                return whitenew, blacknew
             else:
                 cv2.waitKey(self._waitTime)     # 等待20ms
+                return None, None
         else:
             raise RuntimeError("img not found! please check your path.")
         
@@ -173,7 +179,9 @@ class ChessRecognize:
 
 
 if __name__ == "__main__":
-    chess = ChessRecognize(r"D:\Programme\python\ScreenPlayers\backgammon\mygobang\doc\img")
-    c = 0
+    chess = ChessRecognize()
+    img = cv2.imread(r"doc/screenshot2.png")
+    if img is None:
+        raise RuntimeError("error.")
     while True:
-        chess.chess_from_img("screenshot2.png")
+        chess.chess_from_img(img)
