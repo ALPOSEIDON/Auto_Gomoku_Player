@@ -87,7 +87,8 @@ class GTPOperate:
                 full_text = full_text.replace("=", "").strip()
                 return full_text
             else:
-                raise RuntimeError("model outputs unexpected symbols")
+                print("model outputs unexpected symbols: ", end="")
+                return full_text
         else:
             raise RuntimeError("stdout is closed unexpectedly, please check reason.")
 
@@ -142,8 +143,9 @@ class GTPBoard(GTPOperate):
         棋盘索引从1开始
         """
         current:str = self.board.current_player
+        print("thinking "+current+"...")
         txt:str = self.send("genmove " + current)
-        print(txt)
+        print("thinking result: "+txt)
         x_pos:str = txt[0]
         y_pos:str = txt[1:]
         x, y = strxy_to_coordinate(x_pos, y_pos)

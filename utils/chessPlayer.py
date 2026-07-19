@@ -10,16 +10,16 @@ _dafault_format = "png"
 _phone_dir = "/storage/emulated/0/Programme"
 _waitTime = 50
 _double_click_distance = 71.7
-_random_distance = 18
+_random_distance = 12
 class ChessPlayer:
     def __init__(self, start_cmd: str | list, adb_path:str, engine_dir: str | None = None, 
                  img_dir:str = _default_dir, board_size:int = 15, cwd_path = os.getcwd(),
-                 mycolor:color = color.black) -> None:
+                 color:color = color.black) -> None:
         self._board = GTPBoard(start_cmd, engine_dir, board_size)
         self._phone = SmartphoneOperate(adb_path=adb_path, cwd_path=cwd_path)
         self._saver = imgSaver(img_dir)
         self._loader= imgLoader(img_dir)
-        self._img2chess = ChessRecognize(mycolor=mycolor, board_size=board_size)
+        self._img2chess = ChessRecognize(mycolor=color, board_size=board_size)
         self._chess_img = img2board(ngrid=board_size)
         self._img_dir = img_dir
         self._wait = threading.Event()
@@ -43,7 +43,7 @@ class ChessPlayer:
         "param (float) waitTime" 刷新之后等待的时间，单位ms
         """
         whitenew, blacknew = self._refresh_screen()
-        print(whitenew, blacknew)
+        # print(whitenew, blacknew)
         if self._img2chess.mycolor == color.black and whitenew is not None:
             if len(whitenew) > 0:
                 self._board.play_move(whitenew[0][0], whitenew[0][1], color=color.white)

@@ -1,3 +1,5 @@
 doc/
 test/
 **/__pycache__/
+
+**.bat

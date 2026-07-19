@@ -6,6 +6,20 @@ from .coordinate import strxy_to_coordinate, coordinate_to_strxy
 
 RecTangles = list[tuple[float,float,float,float]]   # x, y, w, h
 
+# 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
+_grid_board_size:list  = [[225,12], [225, 347], [560,12], [560,347]]    # 棋盘的网格
+_whole_board_size:list = [[205, 3], [205, 357], [583, 3], [583,357]]
+_origin_grid_size:list =  [[676,37], [676,1048], [1680,37],[1680,1048]]
+
+def change_board(ls1:list, ls2:list, ls3:list):
+    global _grid_board_size, _whole_board_size, _origin_grid_size
+    assert len(ls1) == 4 and len(ls1[0]) ==2 , "ls1's length isn't suitable"
+    assert len(ls2) == 4 and len(ls2[0]) ==2 , "ls2's length isn't suitable"
+    assert len(ls3) == 4 and len(ls3[0]) ==2 , "ls3's length isn't suitable"
+    _grid_board_size  = ls1
+    _whole_board_size = ls2
+    _origin_grid_size = ls3
+
 def getContours(imgOrigin:cv2.typing.MatLike, img:cv2.typing.MatLike, 
                 color:color, color_range:list) -> tuple[cv2.typing.MatLike, RecTangles]:
     imgOrigin = imgOrigin.copy()
@@ -29,12 +43,12 @@ def getContours(imgOrigin:cv2.typing.MatLike, img:cv2.typing.MatLike,
                 and y+h<=color_range[2][0] and y<=color_range[2][0]:
                 tangles.append((x, y, w, h))
                 if color == color.black:
-                    cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(0,255,0),2)
+                    cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(100,210,255),2)
                     cv2.putText(imgOrigin,"black",
                                 (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.39,
                                 (0,0,0),1)
                 else:
-                    cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(0,255,0),2)
+                    cv2.rectangle(imgOrigin,(x,y),(x+w,y+h),(255,221,51),2)
                     cv2.putText(imgOrigin,"white",
                                 (x+(w//2)-10,y+(h//2)-10),cv2.FONT_HERSHEY_COMPLEX,0.39,
                                 (255,255,255),1)
@@ -42,29 +56,26 @@ def getContours(imgOrigin:cv2.typing.MatLike, img:cv2.typing.MatLike,
 
 
 
-# 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
-_grid_board_size  = [[225,12], [225, 347], [560,12], [560,347]]    # 棋盘的网格
-_whole_board_size = [[205, 3], [205, 357], [583, 3], [583,357]]
-_origin_grid_size=  [[676,37], [676,1048], [1680,37],[1680,1048]]
-
 class img2board:
     """
     所有坐标计数均从 1 开始
     """
-    # 左上，右上，左下，右下 （坐标） 先纵坐标，再横坐标
-    _grid_board_size  = _grid_board_size    # 棋盘的网格
-    _whole_board_size = _whole_board_size   # 棋盘的外圈
-    _origin_grid_size=_origin_grid_size
     def __init__(self, ngrid:int = 15) -> None:
+        """
+        所有坐标计数均从 1 开始
+        """
         self.ngrid = ngrid
-        self.grid_size = (self._grid_board_size[2][0] - self._grid_board_size[0][0])/(self.ngrid-1)
-        self.x_base = self._grid_board_size[0][1]
-        self.y_base = self._grid_board_size[0][0]
-        self.grid_size_origin = (self._origin_grid_size[2][0] - self._origin_grid_size[0][0])/(self.ngrid-1)
-        self.x_origin_base = self._origin_grid_size[0][1]
-        self.y_origin_base = self._origin_grid_size[0][0]
+        self.grid_size = (_grid_board_size[2][0] - _grid_board_size[0][0])/(self.ngrid-1)
+        self.x_base = _grid_board_size[0][1]
+        self.y_base = _grid_board_size[0][0]
+        self.grid_size_origin = (_origin_grid_size[2][0] - _origin_grid_size[0][0])/(self.ngrid-1)
+        self.x_origin_base = _origin_grid_size[0][1]
+        self.y_origin_base = _origin_grid_size[0][0]
 
     def picture_to_coordinates(self, cod:RecTangles) -> list[tuple[int,int]]:
+        """
+        所有坐标计数均从 1 开始
+        """
         allpos:list[tuple[int,int]] = []
         for pos in cod:
             x,y,w,h = pos
@@ -78,6 +89,9 @@ class img2board:
         return allpos
     
     def coordinate_to_picture(self, x:int, y:int) -> tuple[float, float]:
+        """
+        所有坐标计数均从 1 开始
+        """
         x_pos:float = (x-1) * self.grid_size_origin + self.x_origin_base
         y_pos:float = (y-1) * self.grid_size_origin + self.y_origin_base
         return x_pos, y_pos
@@ -127,6 +141,7 @@ class ChessRecognize:
     def chess_from_img(self, img:cv2.typing.MatLike) \
         -> tuple[list[tuple[int,int]], list[tuple[int,int]]] | tuple[None, None]:
         if img is not None:
+            # Attention!
             img = cv2.resize(img, (img.shape[1]//3, img.shape[0]//3))
             # cv2.imwrite(r"D:\Programme\python\ScreenPlayers\backgammon\mygobang\doc\img\resize.png",img)
             imgWhite, imgBlack = self._img_bitwise(img)

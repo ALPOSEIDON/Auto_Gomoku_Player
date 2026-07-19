@@ -63,7 +63,8 @@ class SmartphoneOperate:
             if lines:
                 print(lines)
             else:
-                print("Process runs successfully, no debug output.")
+                # print("Process runs successfully, no debug output.")
+                pass
         else:
             self.read_lines(timeout=timeout)
 
