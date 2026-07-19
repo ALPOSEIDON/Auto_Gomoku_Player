@@ -1,4 +1,4 @@
-import os, argparse
+import os, argparse, signal, sys
 from pydoc import describe
 import utils as ut
 
@@ -18,7 +18,17 @@ chess_args = [
     [[630,37], [630,1048], [1634,37],[1634,1048]],],
 ]
 
+
+def exit_handler(fig, frame):
+    """
+    重构退出信号，防止线程阻塞
+    """
+    print("\n检测到 Ctrl+C，正在退出程序...")
+    sys.exit(0)
+
+
 def main():
+    signal.signal(signal.SIGINT, exit_handler)     # 注册退出信号
     arg = argparse.ArgumentParser(description="五子棋下棋启动脚本")
     arg.add_argument("-o", "--offensive", action="store_false", help="是否是先手，默认为是的。")
     arg.add_argument("-c", "--change_board", default=0, type=int, help="由于对局不同，棋盘位置有时也需要改变")

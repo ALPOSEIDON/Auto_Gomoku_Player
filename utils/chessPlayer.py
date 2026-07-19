@@ -1,3 +1,5 @@
+from lib2to3.fixes.fix_next import is_subtree
+
 from .gtp import GTPBoard, color
 from .smartphoneOperate import SmartphoneOperate
 from .imgLoader import imgLoader, imgSaver
@@ -19,24 +21,41 @@ class ChessPlayer:
         self._phone = SmartphoneOperate(adb_path=adb_path, cwd_path=cwd_path)
         self._saver = imgSaver(img_dir)
         self._loader= imgLoader(img_dir)
-        self._img2chess = ChessRecognize(mycolor=color, board_size=board_size)
         self._chess_img = img2board(ngrid=board_size)
         self._img_dir = img_dir
         self._wait = threading.Event()
         self._stop = threading.Event()
-        # 处理当前已经在场的棋子
-        whitenew, blacknew = self._refresh_screen()
-        if whitenew is not None and blacknew is not None:
-            thread = threading.Thread(target=self._start_without_zero, 
-                                      args=(whitenew, blacknew), daemon=True)
-            thread.start()
-        else:
-            self._wait.set()
-        while not self._wait.is_set():
-            cv2.waitKey(20)
-        self._wait.clear()
+        self._new_cmp = threading.Event()
+        # 从此处改进，注意调用该类的时候要写好ctrl+c退出信号，否则可能被卡死
         while True:
-            self._refresh()
+            if color == color.black:
+                print("press enter to start black, any other to start white")
+                x = input()
+                if x == "":
+                    self._img2chess = ChessRecognize(mycolor=color.black, board_size=board_size)
+                else:
+                    self._img2chess = ChessRecognize(mycolor=color.white, board_size=board_size)
+            else:
+                print("press enter to start white, any other to start black")
+                x = input()
+                if x == "":
+                    self._img2chess = ChessRecognize(mycolor=color.white, board_size=board_size)
+                else:
+                    self._img2chess = ChessRecognize(mycolor=color.black, board_size=board_size)
+            # 处理当前已经在场的棋子
+            whitenew, blacknew = self._refresh_screen()
+            if whitenew is not None and blacknew is not None:
+                thread = threading.Thread(target=self._start_without_zero, 
+                                        args=(whitenew, blacknew), daemon=True)
+                thread.start()
+            else:
+                self._wait.set()
+            while not self._wait.is_set():
+                cv2.waitKey(20)
+            self._wait.clear()
+            while not self._new_cmp.is_set():
+                self._refresh()
+            self._new_cmp.clear()
 
     def _refresh(self):
         """
@@ -116,8 +135,8 @@ class ChessPlayer:
         self._phone.adb_tap(x_pos+shift_x, y_pos+shift_y-_double_click_distance)
 
     def _stop_composition(self):
-        self._board.quit()
-        sys.exit(0)
+        self._board.clear()
+        self._new_cmp.set()
 
 
 if __name__ == "__main__":

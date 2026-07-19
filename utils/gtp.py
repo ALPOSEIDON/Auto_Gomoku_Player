@@ -114,6 +114,7 @@ class GTPBoard(GTPOperate):
     def __init__(self, start_cmd: str | list, engine_dir: str | None = None, 
                  board_size:int = 15) -> None:
         super().__init__(start_cmd, engine_dir)
+        self.board_size = board_size
         self.board = renju.RenjuBoard(board_size=board_size, rule=self._RULE)
 
     def play_move(self, x:int, y:int, color:color) -> bool:
@@ -155,6 +156,17 @@ class GTPBoard(GTPOperate):
             print("game  over.")
             return x, y, False
         return x, y, True
+    
+    def clear(self):
+        print("clearing board...")
+        txt1 = self.send("clear_board")
+        txt2 = self.send("clear_cache")
+        self.board = renju.RenjuBoard(board_size=self.board_size, rule=self._RULE)
+        if len(txt1) + len(txt2) == 0:
+            print("cache cleared, next competition can be started then.")
+        else:
+            print("model encounters unexpected output: ", txt1, txt2, ", restart to clear board...")
+            self.clear()
 
 
 if __name__ == "__main__":
@@ -198,6 +210,13 @@ if __name__ == "__main__":
     while True:
         x, y , status= board.get_move()
         if status == False:
+            board.clear()
+            while True:
+                x, y , status= board.get_move()
+                if status == False:
+                    board.clear()
+                    break
+                pass
             break
         pass
 
